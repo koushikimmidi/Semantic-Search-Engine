@@ -31,6 +31,7 @@ and hands only the uncertain ones to a person.**
 - [First run](#first-run)
 - [Connecting a Gmail inbox](#connecting-a-gmail-inbox)
 - [Running with Docker](#running-with-docker)
+- [Deploying to Hugging Face Spaces](#deploying-to-hugging-face-spaces)
 - [Using it for another domain](#using-it-for-another-domain)
 - [Project structure](#project-structure)
 - [API reference](#api-reference)
@@ -313,6 +314,40 @@ The first start downloads the LLM (about 10 GB for `gemma4`; set `OLLAMA_MODEL` 
 to save space) and the retrieval models. Data, indexes and models are kept in named volumes, so
 later starts are fast. The knowledge-base folder is mounted from `data/documents/education`.
 
+## Deploying to Hugging Face Spaces
+
+The project ships a one-container setup for a free [Hugging Face Space](https://huggingface.co/spaces)
+(2 vCPU, 16 GB RAM): web interface, API and a compact local LLM (`qwen2.5:1.5b`) on port 7860.
+Files: [`deploy/huggingface/`](deploy/huggingface).
+
+1. Create a free account at <https://huggingface.co/join>.
+2. **New Space** → choose **Docker** → **Blank** → hardware **CPU basic (free)** → visibility **Public**.
+3. In the Space → **Settings → Variables and secrets**, add:
+
+   | Name | Type | Value |
+   | --- | --- | --- |
+   | `ADMIN_API_KEY` | Secret | a long random string |
+   | `ADMIN_USERNAME` | Secret | your admin username |
+   | `ADMIN_PASSWORD` | Secret | your admin password (8+ characters) |
+   | `DEMO_USERNAME` | Variable | `demo` |
+   | `DEMO_PASSWORD` | Variable | a password for the public demo account |
+
+4. Create a Hugging Face **access token** with *write* permission
+   (<https://huggingface.co/settings/tokens>).
+5. Deploy — either automatically from GitHub or once from your computer:
+   - **Automatic (recommended):** in this GitHub repository → **Settings → Secrets and variables → Actions**,
+     add the variable `HF_SPACE` = `<hf-username>/<space-name>` and the secret `HF_TOKEN` = your token.
+     Every push to `main` that passes CI then redeploys the Space
+     ([`deploy-space.yml`](.github/workflows/deploy-space.yml)); run it once from the **Actions** tab.
+   - **Manual:** `HF_SPACE=<hf-username>/<space-name> bash deploy/huggingface/deploy.sh`
+     (sign in with your token when asked).
+6. The Space builds for about 10–15 minutes, then is live at
+   `https://<hf-username>-<space-name>.hf.space`.
+
+Free Spaces sleep after a period without visitors and reset their data on restart; the admin and
+demo accounts are recreated from the secrets on every start. Email automation stays off unless you
+add the email settings as secrets.
+
 ## Using it for another domain
 
 1. **Documents.** Put your PDFs, Word files or Markdown in a folder (sub-folders are fine) and point
@@ -381,6 +416,7 @@ Semantic-Search-Engine/
 │   ├── use-cases.md      Sector-by-sector setup guide
 │   └── history/          Early development reports and notes
 ├── .github/workflows/    CI: backend tests, frontend lint/build, Docker build
+├── deploy/huggingface/   One-container Hugging Face Space (Dockerfile, deploy script)
 ├── docker-compose.yml    Ollama + API + web interface
 ├── Dockerfile            Backend image
 ├── requirements.txt      Python dependencies (pinned, tested)

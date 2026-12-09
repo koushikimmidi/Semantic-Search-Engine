@@ -2,6 +2,14 @@
 
 All notable changes to this project.
 
+## 2.4.0 — Hosted demo
+
+- One-container deployment for Hugging Face Spaces: web interface, API and a compact local LLM
+  on port 7860 (`deploy/huggingface/`), with an auto-deploy workflow after CI passes
+- Single-process server (`backend/api/standalone.py`) serving the API under `/api` and the UI at `/`
+- Admin and demo accounts can be created from environment variables on every start
+- "Explore the demo" on the sign-in page when a demo account is configured
+
 ## 2.3.0 — Repository and documentation
 
 - Sector guide (`docs/use-cases.md`): documents, intents and caution level for education,

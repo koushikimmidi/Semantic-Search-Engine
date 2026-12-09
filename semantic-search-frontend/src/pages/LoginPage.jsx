@@ -62,6 +62,19 @@ function LoginPage({ status, onSignedIn, notice }) {
         }
     }
 
+    async function enterDemo() {
+        setError("");
+        setBusy(true);
+        try {
+            const session = await login(status.demo.username, status.demo.password);
+            onSignedIn({ ...session, portal: "employee" });
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setBusy(false);
+        }
+    }
+
     function switchPortal(value) {
         setPortal(value);
         setError("");
@@ -171,6 +184,18 @@ function LoginPage({ status, onSignedIn, notice }) {
                                 ? (setupRequired ? "Back to account setup" : "Sign in with username and password")
                                 : "Sign in with an API key instead"}
                         </button>
+                    )}
+
+                    {status?.demo && !settingUp && (
+                        <div className="login-demo">
+                            <div className="login-demo-text">
+                                <strong>Just looking?</strong>
+                                <span>Try the employee workspace with sample data. Nothing is emailed.</span>
+                            </div>
+                            <button type="button" className="btn" onClick={enterDemo} disabled={busy}>
+                                Explore the demo
+                            </button>
+                        </div>
                     )}
                 </form>
             </main>

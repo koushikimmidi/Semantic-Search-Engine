@@ -1,0 +1,40 @@
+name: Deploy demo
+
+# Publishes main to the Hugging Face Space after CI passes.
+# Configure once in the repository settings:
+#   Settings → Secrets and variables → Actions
+#     Variables:  HF_SPACE = <hf-username>/<space-name>
+#     Secrets:    HF_TOKEN = a Hugging Face access token with write access
+# Until HF_SPACE is set, this workflow is skipped.
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-space
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Deploy to Hugging Face Spaces
+    if: >-
+      vars.HF_SPACE != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Install Git LFS
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq git-lfs
+
+      - name: Push to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: bash deploy/huggingface/deploy.sh

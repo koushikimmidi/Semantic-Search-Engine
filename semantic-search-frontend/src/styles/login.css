@@ -174,3 +174,37 @@
         display: none;
     }
 }
+
+/* Public demo entry */
+.login-demo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 8px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+
+.login-demo-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+    color: var(--text-2);
+}
+
+.login-demo-text strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+@media (max-width: 480px) {
+    .login-demo {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

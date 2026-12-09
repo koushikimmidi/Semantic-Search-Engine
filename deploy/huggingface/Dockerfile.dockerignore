@@ -1,0 +1,22 @@
+# Build context rules for deploy/huggingface/Dockerfile
+**/__pycache__
+**/*.pyc
+.git
+.github
+.env
+venv
+.venv
+logs
+tests
+docs
+scripts
+notebooks
+data/automation
+data/index
+data/cache
+data/embeddings
+data/processed
+data/raw
+data/documents/old_development
+semantic-search-frontend/node_modules
+semantic-search-frontend/dist

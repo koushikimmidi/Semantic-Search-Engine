@@ -305,3 +305,71 @@ def test_reindex(api):
 
     assert result["success"] and result["chunks"] > 0
     assert api.app_module.engine.loads == loads + 1
+
+
+# ============================================================
+# HOSTED DEPLOYMENTS: ACCOUNT BOOTSTRAP, DEMO, STANDALONE SERVER
+# ============================================================
+
+def test_ensure_account_creates_and_refreshes(api):
+
+    module = api.app_module
+
+    module.ensure_account("owner", "owner-password", "admin", "Owner")
+    assert api.post("/auth/login", json={"username": "owner", "password": "owner-password"}).status_code == 200
+
+    # Running again (e.g. after a restart) resets the password and role.
+    module.ensure_account("owner", "new-owner-password", "admin")
+    assert api.post("/auth/login", json={"username": "owner", "password": "new-owner-password"}).status_code == 200
+
+    # Missing values are ignored.
+    module.ensure_account("", "x", "admin")
+    module.ensure_account("nobody", "", "admin")
+    assert all(u["username"] != "nobody" for u in module.user_store.list())
+
+
+def test_demo_login_is_advertised_and_limited(api, monkeypatch):
+
+    module = api.app_module
+    module.ensure_account("demo", "demo-password", "employee", "Demo user")
+    monkeypatch.setattr(module, "DEMO_USERNAME", "demo")
+    monkeypatch.setattr(module, "DEMO_PASSWORD", "demo-password")
+
+    demo = api.get("/auth/status").json()["demo"]
+    assert demo == {"username": "demo", "password": "demo-password"}
+
+    token = api.post("/auth/login", json=demo).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    assert api.get("/auth/me", headers=headers).json()["role"] == "employee"
+    assert api.get("/admin/users", headers=headers).status_code == 403
+    assert api.delete("/documents", params={"path": "password_reset.md"}, headers=headers).status_code == 403
+
+
+def test_demo_hidden_when_not_configured(api):
+
+    assert api.get("/auth/status").json()["demo"] is None
+
+
+def test_standalone_serves_ui_and_api(api, monkeypatch, tmp_path):
+
+    import importlib
+    import sys
+
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>UI</title>", encoding="utf-8")
+    monkeypatch.setenv("FRONTEND_DIST", str(dist))
+
+    sys.modules.pop("backend.api.standalone", None)
+    standalone = importlib.import_module("backend.api.standalone")
+
+    from fastapi.testclient import TestClient
+
+    client = TestClient(standalone.app)
+
+    assert "<title>UI</title>" in client.get("/").text
+    assert client.get("/api/auth/status").json()["success"] is True
+    assert client.get("/docs", follow_redirects=False).headers["location"] == "/api/docs"
+
+    sys.modules.pop("backend.api.standalone", None)

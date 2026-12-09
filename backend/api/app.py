@@ -108,6 +108,50 @@ event_store = EventStore(app_db)
 
 auth.configure(user_store, token_signer)
 
+
+def ensure_account(username, password, role, full_name=""):
+    """
+    Create or refresh an account from environment variables.
+
+    Used by hosted deployments whose disk is wiped on restart (for
+    example a free Hugging Face Space): the admin and demo accounts
+    are recreated on every start.
+    """
+
+    username = (username or "").strip()
+
+    if not username or not password:
+        return
+
+    try:
+        existing = next(
+            (u for u in user_store.list() if u["username"].lower() == username.lower()),
+            None
+        )
+
+        if existing is None:
+            user_store.create(username, password, role, full_name)
+        else:
+            user_store.update(existing["id"], role=role, active=True, password=password)
+
+        print(f"Account ready: {username} ({role})")
+
+    except AccountError as e:
+        print(f"Could not prepare account {username!r}: {e}")
+
+
+# Optional: admin account managed by the deployment (e.g. Space secrets).
+ensure_account(
+    os.getenv("ADMIN_USERNAME"), os.getenv("ADMIN_PASSWORD"), "admin",
+    os.getenv("ADMIN_FULL_NAME", "Administrator")
+)
+
+# Optional: a public demo account with employee permissions.
+DEMO_USERNAME = (os.getenv("DEMO_USERNAME") or "").strip()
+DEMO_PASSWORD = os.getenv("DEMO_PASSWORD") or ""
+
+ensure_account(DEMO_USERNAME, DEMO_PASSWORD, "employee", "Demo user")
+
 if not auth_enabled():
     print(
         "WARNING: no user accounts and no API keys are configured. "
@@ -281,7 +325,12 @@ def auth_status():
         "success": True,
         "setup_required": user_store.count() == 0,
         "setup_available": bool((os.getenv("ADMIN_API_KEY") or "").strip()),
-        "auth_enabled": auth_enabled()
+        "auth_enabled": auth_enabled(),
+        # Public demo credentials (employee role) when a demo is configured.
+        "demo": (
+            {"username": DEMO_USERNAME, "password": DEMO_PASSWORD}
+            if DEMO_USERNAME and DEMO_PASSWORD else None
+        )
     }
 
 
